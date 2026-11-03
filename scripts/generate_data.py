@@ -229,11 +229,22 @@ def main():
 
     n_order_items = 12000
 
-    order_item_ids = np.arange(1, n_order_items + 1)
+    
 
-    item_order_ids = rng.integers(
-        1, n_orders + 1, size=n_order_items
+    item_order_ids = np.concatenate([
+    np.arange(1, n_orders + 1),
+    rng.integers(
+        1,
+        n_orders + 1,
+        size=n_order_items - n_orders
     )
+    ])
+    rng.shuffle(item_order_ids)
+
+    print("Unique order IDs:", len(np.unique(item_order_ids)))
+    print("Total order IDs:", len(item_order_ids))
+
+
 
     item_product_ids = rng.integers(
         1, n_products + 1, size=n_order_items
@@ -257,6 +268,8 @@ def main():
         size=n_order_items,
         p=[0.40, 0.20, 0.20, 0.15, 0.05]
     )
+
+    order_item_ids = np.arange(1,n_order_items + 1)
 
     order_items_df = pd.DataFrame({
         "order_item_id": order_item_ids,
