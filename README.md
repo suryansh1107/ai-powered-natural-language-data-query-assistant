@@ -247,3 +247,10 @@ This project is developed for educational purposes and as a portfolio project to
 The dataset used in this project is synthetic and does not represent actual business transactions or customers.
 
 The project is actively under development, and features listed in the Future Enhancements section are planned rather than currently implemented.
+
+
+## Dashboard Preview
+
+The current dashboard connects to PostgreSQL and displays key business metrics.
+
+![AI Data Query Assistant Dashboard](assets/screenshots/dashboard.png)
