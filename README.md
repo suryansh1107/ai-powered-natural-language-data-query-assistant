@@ -253,4 +253,4 @@ The project is actively under development, and features listed in the Future Enh
 
 The current dashboard connects to PostgreSQL and displays key business metrics.
 
-![AI Data Query Assistant Dashboard](assets/screenshots/dashboard.png)
+![AI Data Query Assistant Dashboard](Assets/Screenshots/dashboard.png)
