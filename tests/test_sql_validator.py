@@ -1,4 +1,4 @@
-import unittest
+﻿import unittest
 
 from app.sql_validator import validate_sql, SQLValidationError
 
@@ -100,6 +100,47 @@ class TestSQLValidator(unittest.TestCase):
         sql = "SELECT category, ROW_NUMBER() OVER() FROM products LIMIT 5"
         with self.assertRaises(SQLValidationError):
             validate_sql(sql)
+    def test_current_user_rejected(self):
+        with self.assertRaises(SQLValidationError):
+            validate_sql(
+            "SELECT current_user FROM customers LIMIT 1"
+        )
 
+    def test_tablesample_rejected(self):
+        with self.assertRaises(SQLValidationError):
+            validate_sql(
+            "SELECT customer_id FROM customers "
+            "TABLESAMPLE SYSTEM (10) LIMIT 1"
+        )
+    def test_unauthorized_column_rejected(self):
+        with self.assertRaises(SQLValidationError):
+            validate_sql(
+                "SELECT password FROM customers LIMIT 1"
+            )
+
+    def test_valid_qualified_column_allowed(self):
+        self.assertEqual(
+            validate_sql(
+                "SELECT customers.customer_id FROM customers LIMIT 1"
+            ),
+            "SELECT customers.customer_id FROM customers LIMIT 1"
+        )
+    def test_valid_join_with_aliases(self):
+        sql = (
+            "SELECT c.name, o.order_id "
+            "FROM customers c "
+            "JOIN orders o "
+            "ON c.customer_id = o.customer_id "
+            "LIMIT 10"
+        )
+        self.assertEqual(validate_sql(sql), sql)
+
+
+
+    def test_wildcard_column_rejected(self):
+        with self.assertRaises(SQLValidationError):
+            validate_sql(
+                "SELECT * FROM customers LIMIT 1"
+            )
 if __name__ == "__main__":
     unittest.main()

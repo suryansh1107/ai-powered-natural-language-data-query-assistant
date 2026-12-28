@@ -1,69 +1,105 @@
 # AI-Powered Natural Language Data Query Assistant
 
-An interactive business analytics application that helps users explore commercial data through analytics dashboards and natural-language queries.
+An AI-powered business analytics application that allows users to explore business data using interactive dashboards and natural-language questions.
+
+Users can ask business questions in plain English. The application uses Google Gemini to generate SQL, validates the generated query, executes it against PostgreSQL, and displays the results through a Streamlit interface.
 
 ## Project Overview
 
-The AI-Powered Natural Language Data Query Assistant is designed to simplify business data analysis by connecting structured data with intuitive analytics and natural-language interaction.
+The **AI-Powered Natural Language Data Query Assistant** bridges the gap between business users and structured databases.
 
-The project currently provides a Streamlit dashboard connected to PostgreSQL, with business KPIs calculated directly from the database.
+It combines traditional business analytics with an AI-powered Natural Language to SQL pipeline.
 
-## Current Features
+The application supports:
+- Interactive business analytics dashboards.
+- Natural-language business questions.
+- AI-generated SQL queries using Google Gemini.
+- SQL validation before execution.
+- Restricted PostgreSQL query execution.
+- Tabular results using Pandas.
 
-- PostgreSQL database integration
-- Interactive Streamlit dashboard
-- Business KPI visualization
-- Revenue analytics
-- Completed orders tracking
-- Customer analytics
-- Synthetic business dataset
-- Data validation and integrity checks
+## Features
 
-## Project Status
+### Business Analytics Dashboard
+- Business performance KPIs.
+- Revenue analytics.
+- Completed orders tracking.
+- Customer analytics.
+- Interactive data visualizations.
+- PostgreSQL integration.
 
-**Current Stage:** Dashboard and database integration
+### AI-Powered Natural Language Queries
+- Convert natural-language questions into SQL.
+- Generate SQL using Google Gemini.
+- Validate generated SQL before execution.
+- Restrict queries to approved database tables and operations.
+- Execute validated queries against PostgreSQL.
+- Display query results as Pandas DataFrames.
 
-Natural-language AI query functionality is planned for future development.
+### Security and Reliability
+- Environment-based configuration.
+- Restricted database access.
+- Read-only SQL validation.
+- Approved-table and column restrictions.
+- Query row limits.
+- Database statement timeout.
+- Automated tests for core components.
 
+## Project Architecture
+
+```text
+                  User
+                   |
+                   v
+          Streamlit Dashboard
+                   |
+          Business Question
+                   |
+                   v
+             AI Engine
+           (Google Gemini)
+                   |
+             Generated SQL
+                   |
+                   v
+             SQL Validator
+                   |
+             Validated SQL
+                   |
+                   v
+             SQL Executor
+                   |
+                   v
+          PostgreSQL Database
+                   |
+                   v
+             Pandas DataFrame
+                   |
+                   v
+          Results on Dashboard
+```
+
+The application separates AI generation, SQL validation, database execution, and presentation into independent components.
 
 ## Tech Stack
 
 | Component | Technology |
 |---|---|
 | Programming Language | Python |
+| AI Integration | Google Gemini API |
 | Data Analysis | Pandas, NumPy |
 | Database | PostgreSQL |
 | Database Connectivity | Psycopg |
+| SQL Parsing | pglast |
 | Frontend & Dashboard | Streamlit |
-| Data Visualization | Streamlit Metrics |
-| Environment Management | Python Virtual Environment, dotenv |
+| Data Visualization | Plotly |
+| Environment Management | Python Virtual Environment, python-dotenv |
+| Testing | Pytest |
 | Version Control | Git & GitHub |
 
-## Project Architecture
+## Dataset and Database
 
-```text
-Business Dataset (CSV)
-        |
-        v
-PostgreSQL Database
-        |
-        v
-Python + Pandas + SQL
-        |
-        v
-Streamlit Dashboard
-        |
-        v
-Business KPIs & Analytics
-```
-
-The architecture separates data storage, analytical processing, and user-facing visualization to support future expansion.
-
-
-
-## Dataset & Database Schema
-
-The project uses a synthetic business dataset generated for analytics and testing.
+The project uses a synthetic business dataset designed for analytics and testing.
 
 ### Dataset Summary
 
@@ -80,37 +116,35 @@ The project uses a synthetic business dataset generated for analytics and testin
 
 The PostgreSQL database contains five related tables:
 
-- `customers` — Customer details and segmentation
-- `products` — Product information, categories, and pricing
-- `orders` — Order dates, regions, sales channels, and status
-- `order_items` — Products and quantities associated with orders
-- `payments` — Payment amounts, methods, and statuses
+- `customers` — Customer details and segmentation.
+- `products` — Product information, categories, and pricing.
+- `orders` — Order dates, regions, sales channels, and status.
+- `order_items` — Products and quantities associated with orders.
+- `payments` — Payment amounts, methods, and statuses.
 
 ### Data Quality
 
-The dataset includes validation checks for:
+Database integrity checks cover:
+- Primary key uniqueness.
+- Foreign key integrity.
+- Duplicate records.
+- Missing values.
+- Orders without associated items.
 
-- Missing values
-- Duplicate records
-- Primary key uniqueness
-- Foreign key integrity
-- Orders without associated items
-
-
-
-
-## Installation & Setup
+## Installation and Setup
 
 ### Prerequisites
 
 - Python 3.10+
 - PostgreSQL
 - Git
+- Google Gemini API key
 
 ### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/suryansh1107/ai-powered-natural-language-data-query-assistant.git
+
 cd ai-powered-natural-language-data-query-assistant
 ```
 
@@ -120,7 +154,7 @@ cd ai-powered-natural-language-data-query-assistant
 python -m venv .venv
 ```
 
-Activate it on Windows:
+Activate on Windows:
 
 ```powershell
 .venv\Scripts\Activate.ps1
@@ -129,128 +163,138 @@ Activate it on Windows:
 ### 3. Install Dependencies
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ### 4. Configure Environment Variables
 
 Create a `.env` file in the project root using `.env.example` as a reference.
 
-Add your PostgreSQL connection settings:
+Configure the PostgreSQL and Gemini credentials:
 
 ```env
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=ai_data_assistant
-DB_USER=postgres
 DB_PASSWORD=your_postgresql_password
+GEMINI_API_KEY=your_gemini_api_key
+
+AI_DB_HOST=localhost
+AI_DB_PORT=5432
+AI_DB_NAME=ai_data_assistant
+AI_DB_USER=ai_readonly
+AI_DB_PASSWORD=your_readonly_database_password
 ```
 
-Replace the placeholder with your own PostgreSQL password.
+Use your actual database credentials. Never commit `.env` or expose API keys publicly.
 
-### 5. Launch the Dashboard
+The AI database account should have only the permissions required by the application.
+
+### 5. Launch the Application
 
 ```bash
-python -m streamlit run app/dashboard.py
+python -m streamlit run app/Dashboard.py
 ```
 
-Open the local URL provided by Streamlit in your browser.
-
-
-
-
-## Usage
-
-### Run the Dashboard
-
-Start the Streamlit application:
-
-```bash
-python -m streamlit run app/dashboard.py
-```
-
-The dashboard will open in your browser at:
+Open the local URL provided by Streamlit:
 
 ```text
 http://localhost:8501
 ```
 
-### Dashboard Features
+**Note:** PostgreSQL must be running, the database must be initialized, and the required tables and data must be available before using the application.
 
-- View key business performance indicators (KPIs).
-- Analyze revenue and completed orders.
-- Explore customer and business analytics.
-- Connect to PostgreSQL for data retrieval.
+## Running Tests
 
-> **Note:** The database schema and dataset must be initialized before running the dashboard. Database initialization steps will be documented separately.
-
-
-
-
-
-## Database Setup
-
-The project uses PostgreSQL to store and manage business data.
-
-### Database Configuration
-
-Create a PostgreSQL database named:
-
-```sql
-CREATE DATABASE ai_data_assistant;
-```
-
-Configure the database connection details in the `.env` file.
-
-### Dataset Generation
-
-Generate the synthetic business dataset using:
+Run the automated test suite:
 
 ```bash
-python scripts/generate_data.py
+python -m pytest -v
 ```
 
-Validate the generated dataset:
+The current test suite covers:
+- SQL validation.
+- SQL execution.
+- AI SQL generation.
+- End-to-end query pipeline behavior.
 
-```bash
-python scripts/validate_data.py
+**Latest verified result:** 42 tests passed.
+
+## Security Architecture
+
+The application applies multiple layers of protection before executing AI-generated SQL:
+
+1. Natural-language input validation.
+2. SQL generation through Google Gemini.
+3. SQL parsing and validation using pglast.
+4. Approved database table and column restrictions.
+5. Read-only query enforcement.
+6. Restricted PostgreSQL database credentials.
+7. Maximum result row limit.
+8. Database statement timeout.
+
+AI-generated SQL is treated as untrusted input and must pass validation before execution.
+
+## Project Structure
+
+```text
+AI-DATA-QUERY-ASSISTANT/
+│
+├── app/
+│   ├── Dashboard.py
+│   ├── ai_engine.py
+│   ├── ai_db_connection.py
+│   ├── db_connection.py
+│   ├── sql_validator.py
+│   ├── sql_executor.py
+│   ├── query_pipeline.py
+│   └── analytics.py
+│
+├── data/
+├── database/
+├── docs/
+├── evaluation/
+├── frontend/
+├── scripts/
+│
+├── tests/
+│
+├── .env.example
+├── .gitignore
+├── requirements.txt
+└── README.md
 ```
 
-**Note:** Database schema creation and CSV import must be completed before running the dashboard.
+## Current Project Status
 
+The core dashboard and AI-powered natural-language query pipeline have been implemented.
 
+| Component | Status |
+|---|---|
+| PostgreSQL Integration | Implemented |
+| Business Analytics Dashboard | Implemented |
+| Gemini SQL Generation | Implemented |
+| SQL Validation | Implemented |
+| Restricted SQL Execution | Implemented |
+| Query Pipeline | Implemented |
+| Automated Test Suite | 42 Tests Passing |
+| Live Cloud Deployment | Pending |
+| Large-Scale Query Evaluation | Pending |
 
-## Current Limitations
+## Future Improvements
 
-- Natural Language to SQL functionality is not implemented yet.
-- AI-generated SQL validation and execution controls are under development.
-- Automated database initialization is not currently available.
-- The application currently focuses on PostgreSQL integration and business analytics.
-
-## Future Enhancements
-
-- Natural Language to SQL using an LLM.
-- Secure SQL validation and execution.
-- Interactive Plotly visualizations.
-- Advanced business intelligence and insights.
-- Query evaluation using realistic business questions.
-- Automated testing and error handling.
-- Cloud deployment and live demo.
-- Performance optimization and query cost controls.
-
-
+- Cloud deployment and public live demo.
+- Evaluation against 50–100 realistic business questions.
+- Improved query performance and optimization.
+- Advanced business insights.
+- More interactive analytics and visualizations.
+- Improved error handling and user experience.
 
 ## Disclaimer
 
-This project is developed for educational purposes and as a portfolio project to demonstrate data analytics, database management, and AI integration concepts.
+This project is developed for educational purposes and as a portfolio project to demonstrate Python development, data analytics, database management, and AI integration.
 
-The dataset used in this project is synthetic and does not represent actual business transactions or customers.
-
-The project is actively under development, and features listed in the Future Enhancements section are planned rather than currently implemented.
-
+The dataset is synthetic and does not represent actual business transactions or customers.
 
 ## Dashboard Preview
 
-The current dashboard connects to PostgreSQL and displays key business metrics.
+The dashboard provides business KPIs, analytics, and natural-language query functionality.
 
 ![AI Data Query Assistant Dashboard](Assets/Screenshots/dashboard.png)

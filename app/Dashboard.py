@@ -5,6 +5,8 @@ import pandas as pd
 
 from app.analytics import get_filter_options, get_analytics
 
+from app.query_pipeline import answer_business_question
+
 
 # ==================================================
 # 1. PAGE CONFIGURATION
@@ -23,7 +25,6 @@ st.caption(
     "Explore business performance using interactive analytics "
     "and natural language queries."
 )
-
 
 # ==================================================
 # 2. HELPER FUNCTIONS
@@ -197,6 +198,69 @@ def render_data_table(df, title):
 
         st.html(html_content)
 
+# ==================================================
+# NATURAL LANGUAGE QUERY SECTION
+# ==================================================
+
+st.divider()
+
+st.subheader("Ask Your Business Data")
+
+st.caption(
+    "Ask business questions in plain English "
+    "and get answers directly from your database."
+)
+
+business_question = st.text_area(
+    "Enter your business question",
+    placeholder="Example: Which 5 product categories generated the highest revenue?",
+    height=100,
+    max_chars=1000,
+    key="business_question"
+)
+
+run_query = st.button(
+    "Generate Answer",
+    type="primary"
+)
+
+if run_query:
+
+    if not business_question.strip():
+
+        st.warning("Please enter a business question.")
+
+    else:
+
+        with st.spinner("AI is analyzing your question..."):
+
+            result = answer_business_question(
+                business_question.strip()
+            )
+
+        if result["success"]:
+
+            st.success("Query executed successfully.")
+
+            st.subheader("Answer")
+
+            render_data_table(
+    result["data"],
+    "AI Query Results"
+)
+
+            with st.expander("View Generated SQL"):
+
+                st.code(
+                    result["sql"],
+                    language="sql"
+                )
+
+        else:
+
+            st.error(result["error"])
+
+st.divider()
 
 # ==================================================
 # 5. LOAD FILTER OPTIONS

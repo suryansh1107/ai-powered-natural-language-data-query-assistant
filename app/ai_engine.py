@@ -1,6 +1,8 @@
-
+﻿
 import logging
 import os
+import time
+import socket
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -17,11 +19,12 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 logger = logging.getLogger(__name__)
 
-GEMINI_MODEL = "gemini-3.6-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gemini-3.6-flash"
 
 MAX_QUESTION_LENGTH = 1000
 MAX_OUTPUT_TOKENS = 2048
-REQUEST_TIMEOUT_MS = 60000
+REQUEST_TIMEOUT_MS = 15000
 
 
 # ==================================================
@@ -124,11 +127,29 @@ Do not include comments.
 The generated SQL will be checked by an independent
 security validator before execution.
 """
+_original_getaddrinfo = socket.getaddrinfo
 
+def ipv4_getaddrinfo(*args, **kwargs):
+    results = _original_getaddrinfo(*args, **kwargs)
+
+    if args and args[0] == "generativelanguage.googleapis.com":
+        ipv4_results = [
+            result for result in results
+            if result[0] == socket.AF_INET
+        ]
+
+        if ipv4_results:
+            return ipv4_results
+
+    return results
+
+
+socket.getaddrinfo = ipv4_getaddrinfo
 
 # ==================================================
 # 4. GEMINI CLIENT
 # ==================================================
+
 
 def get_gemini_client() -> genai.Client:
     """
@@ -146,10 +167,16 @@ def get_gemini_client() -> genai.Client:
     return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(
-            timeout=REQUEST_TIMEOUT_MS
+            timeout=REQUEST_TIMEOUT_MS,
+            retry_options=types.HttpRetryOptions(
+                attempts=2,
+                initial_delay=1.0,
+                max_delay=5.0,
+                exp_base=2.0,
+                jitter=1.0,
+            ),
         ),
     )
-
 
 # ==================================================
 # 5. INPUT VALIDATION
@@ -189,16 +216,11 @@ def generate_sql(question: str) -> str:
     """
     Convert a business question into PostgreSQL SQL.
 
-    IMPORTANT:
-    This function only generates SQL.
-    It does not validate or execute generated SQL.
-
-    Independent SQL validation is mandatory
-    before any database execution.
+    Generates SQL only. Independent validation is mandatory
+    before execution.
     """
 
     question = validate_question(question)
-
     client = get_gemini_client()
 
     prompt = f"""
@@ -216,34 +238,107 @@ Generate exactly one PostgreSQL SELECT query
 that answers the user's business question.
 """
 
-    try:
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_INSTRUCTION,
-                temperature=0.0,
-                max_output_tokens=MAX_OUTPUT_TOKENS,
-            ),
-        )
+    models_to_try = [
+        GEMINI_MODEL,
+        FALLBACK_MODEL,
+    ]
 
-        sql = response.text
+    for model_name in models_to_try:
 
-        if not sql or not sql.strip():
-            raise RuntimeError(
-                "Gemini returned an empty SQL response."
+        start_time = time.perf_counter()
+
+        try:
+            logger.info(
+                "Attempting SQL generation with model: %s",
+                model_name,
             )
 
-        sql = sql.strip()
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                    max_output_tokens=MAX_OUTPUT_TOKENS,
+                ),
+            )
 
-        logger.info(
-            "SQL generation completed successfully."
-        )
+            sql = response.text
 
-        return sql
+            if not sql or not sql.strip():
+                raise RuntimeError(
+                    "Gemini returned an empty SQL response."
+                )
 
-    except Exception:
-        logger.exception(
-            "Gemini SQL generation failed."
-        )
-        raise
+            sql = sql.strip()
+
+            elapsed_seconds = time.perf_counter() - start_time
+
+            logger.info(
+                "SQL generation successful using %s in %.2f seconds.",
+                model_name,
+                elapsed_seconds,
+            )
+
+            return sql
+
+
+        except Exception as exc:
+
+            elapsed_seconds = time.perf_counter() - start_time
+
+            error_code = (
+                getattr(exc, "code", None)
+                or getattr(exc, "status_code", None)
+            )
+
+            error_message = str(exc)
+
+            logger.error(
+                "Gemini model %s failed after %.2f seconds.",
+                model_name,
+                elapsed_seconds,
+            )
+
+            logger.error(
+                "Error type: %s | Error code: %s | Error details: %s",
+                type(exc).__name__,
+                error_code,
+                error_message[:1000],
+            )
+
+            upper_message = error_message.upper()
+
+            is_temporary_error = (
+                error_code in (408, 429, 500, 503, 504)
+                or any(
+                    code in upper_message
+                    for code in (
+                        "408",
+                        "429",
+                        "500",
+                        "503",
+                        "504",
+                        "UNAVAILABLE",
+                        "DEADLINE_EXCEEDED",
+                        "RESOURCE_EXHAUSTED",
+                        "TIMEOUT",
+                        "TIMED OUT",
+                        "CONNECTION",
+                    )
+                )
+            )
+
+            if is_temporary_error:
+                logger.warning(
+                    "Temporary API failure. "
+                    "Moving to the next model if available."
+                )
+                continue
+
+            logger.exception("Non-retryable Gemini error.")
+            raise
+
+    raise RuntimeError(
+        "All Gemini models failed to generate SQL. "
+        "Please try again later."
+    )
