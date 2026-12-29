@@ -1,4 +1,6 @@
+
 import logging
+import time
 
 import pandas as pd
 
@@ -12,24 +14,33 @@ MAX_RESULT_ROWS = 500
 
 def execute_sql(sql: str) -> pd.DataFrame:
     """
-    Validate and execute SQL using the restricted AI database
-    connection. Returns results as a Pandas DataFrame.
+    Validate and execute SQL using the restricted AI database.
+    Records timing for database connection, execution and fetching.
     """
 
-    # 1. Validate generated SQL before execution
     validated_sql = validate_sql(sql)
-
     connection = None
 
     try:
-        # 2. Open restricted database connection
+        # 1. Database connection
+        start = time.perf_counter()
         connection = get_ai_database_connection()
+        print(
+            f"[DB PERFORMANCE] Connection: "
+            f"{time.perf_counter() - start:.2f}s",
+            flush=True
+        )
 
-        # 3. Execute only the validated query
+        # 2. SQL execution
         with connection.cursor() as cursor:
+            start = time.perf_counter()
             cursor.execute(validated_sql)
+            print(
+                f"[DB PERFORMANCE] SQL execution: "
+                f"{time.perf_counter() - start:.2f}s",
+                flush=True
+            )
 
-            # Ensure the statement returns tabular results
             if cursor.description is None:
                 raise RuntimeError(
                     "SQL query did not return tabular results."
@@ -39,13 +50,19 @@ def execute_sql(sql: str) -> pd.DataFrame:
                 column.name for column in cursor.description
             ]
 
-            # 4. Fetch at most MAX_RESULT_ROWS
+            # 3. Fetch and DataFrame conversion
+            start = time.perf_counter()
             rows = cursor.fetchmany(MAX_RESULT_ROWS)
 
-            # 5. Convert results into DataFrame
             dataframe = pd.DataFrame(
                 rows,
                 columns=column_names,
+            )
+
+            print(
+                f"[DB PERFORMANCE] Fetch + DataFrame: "
+                f"{time.perf_counter() - start:.2f}s",
+                flush=True
             )
 
         connection.commit()

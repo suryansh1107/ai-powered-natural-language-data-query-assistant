@@ -17,6 +17,7 @@ from typing import Any
 import logging
 import pandas as pd
 import psycopg
+import streamlit as st
 
 from app.db_connection import get_database_connection
 
@@ -88,7 +89,7 @@ def _fetch_dataframe(
 # ============================================================
 # DASHBOARD FILTER OPTIONS
 # ============================================================
-
+@st.cache_data(ttl=600)
 def get_filter_options() -> dict[str, Any]:
     """
     Retrieve available dashboard filter values.

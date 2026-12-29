@@ -1,6 +1,7 @@
 
 import logging
 import os
+import socket
 from pathlib import Path
 
 import psycopg
@@ -9,7 +10,7 @@ from psycopg import Connection
 from psycopg.conninfo import make_conninfo
 
 
-# Resolve project root independently of current working directory
+# Resolve project root
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Load environment variables
@@ -20,13 +21,13 @@ logger = logging.getLogger(__name__)
 
 def get_ai_database_connection() -> Connection:
     """
-    Create a PostgreSQL connection dedicated to AI analytics.
+    Create a secure, read-only PostgreSQL connection.
 
-    Security:
-    - Uses a separate restricted database account.
-    - Enforces read-only transactions by default.
-    - Applies a 15-second statement timeout.
-    - Does not expose database credentials in logs.
+    - Uses restricted database credentials.
+    - Prefers IPv4 to avoid IPv6 network timeouts.
+    - Preserves original hostname for SSL verification.
+    - Enforces read-only transactions.
+    - Applies a 15-second SQL statement timeout.
     """
 
     required_variables = [
@@ -49,21 +50,41 @@ def get_ai_database_connection() -> Connection:
             + ", ".join(missing)
         )
 
-    connection_string = make_conninfo(
-        host=os.getenv("AI_DB_HOST"),
-        port=os.getenv("AI_DB_PORT", "5432"),
-        dbname=os.getenv("AI_DB_NAME"),
-        user=os.getenv("AI_DB_USER"),
-        password=os.getenv("AI_DB_PASSWORD"),
-        connect_timeout=10,
-        application_name="AI_Data_Query_Assistant_ReadOnly",
-        options=(
-            "-c default_transaction_read_only=on "
-            "-c statement_timeout=15000"
-        ),
-    )
+    db_host = os.getenv("AI_DB_HOST")
+    db_port = int(os.getenv("AI_DB_PORT", "5432"))
 
     try:
+        # Resolve IPv4 address
+        addresses = socket.getaddrinfo(
+            db_host,
+            db_port,
+            family=socket.AF_INET,
+            type=socket.SOCK_STREAM,
+        )
+
+        if not addresses:
+            raise RuntimeError(
+                "No IPv4 address found for AI database."
+            )
+
+        ipv4_address = addresses[0][4][0]
+
+        # Build PostgreSQL connection string
+        connection_string = make_conninfo(
+            host=db_host,
+            hostaddr=ipv4_address,
+            port=db_port,
+            dbname=os.getenv("AI_DB_NAME"),
+            user=os.getenv("AI_DB_USER"),
+            password=os.getenv("AI_DB_PASSWORD"),
+            connect_timeout=10,
+            application_name="AI_Data_Query_Assistant_ReadOnly",
+            options=(
+                "-c default_transaction_read_only=on "
+                "-c statement_timeout=15000"
+            ),
+        )
+
         connection = psycopg.connect(
             connection_string,
             autocommit=False,
@@ -75,7 +96,7 @@ def get_ai_database_connection() -> Connection:
 
         return connection
 
-    except psycopg.Error:
+    except (psycopg.Error, OSError):
         logger.exception(
             "AI database connection failed."
         )

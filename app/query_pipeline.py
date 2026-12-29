@@ -1,4 +1,6 @@
+
 import logging
+import time
 
 import pandas as pd
 
@@ -11,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 def answer_business_question(question: str) -> dict:
     """
-    End-to-end pipeline:
     Business question -> SQL generation -> validation
     -> execution -> DataFrame results.
     """
@@ -24,17 +25,43 @@ def answer_business_question(question: str) -> dict:
     if not question:
         raise ValueError("Question cannot be empty.")
 
+    total_start = time.perf_counter()
+
     try:
-        # Step 1: Generate SQL using Gemini
+        # Step 1: Gemini SQL generation
+        step_start = time.perf_counter()
         generated_sql = generate_sql(question)
+        gemini_time = time.perf_counter() - step_start
 
-        # Step 2: Independently validate generated SQL
+        print(f"[PERFORMANCE] Gemini: {gemini_time:.2f}s", flush=True)
+
+        # Step 2: SQL validation
+        step_start = time.perf_counter()
         validated_sql = validate_sql(generated_sql)
+        validation_time = time.perf_counter() - step_start
 
-        # Step 3: Execute validated SQL
+        print(
+            f"[PERFORMANCE] Validation: {validation_time:.2f}s",
+            flush=True
+        )
+
+        # Step 3: Database execution
+        step_start = time.perf_counter()
         dataframe = execute_sql(validated_sql)
+        execution_time = time.perf_counter() - step_start
 
-        # Step 4: Return structured response
+        print(
+            f"[PERFORMANCE] Database execution: {execution_time:.2f}s",
+            flush=True
+        )
+
+        total_time = time.perf_counter() - total_start
+
+        print(
+            f"[PERFORMANCE] TOTAL: {total_time:.2f}s",
+            flush=True
+        )
+
         return {
             "success": True,
             "question": question,
@@ -44,6 +71,13 @@ def answer_business_question(question: str) -> dict:
         }
 
     except Exception:
+        total_time = time.perf_counter() - total_start
+
+        print(
+            f"[PERFORMANCE] Failed after: {total_time:.2f}s",
+            flush=True
+        )
+
         logger.exception("Business question pipeline failed.")
 
         return {
