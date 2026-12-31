@@ -3,6 +3,7 @@ import logging
 import os
 import time
 import socket
+from app.config import get_required_config
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -157,7 +158,7 @@ def get_gemini_client() -> genai.Client:
     stored in the project environment.
     """
 
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = get_required_config("GEMINI_API_KEY")
 
     if not api_key:
         raise RuntimeError(
