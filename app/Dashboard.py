@@ -4,9 +4,15 @@ import plotly.express as px
 import pandas as pd
 
 from app.analytics import get_filter_options, get_analytics
-
 from app.query_pipeline import answer_business_question
 
+from app.uploaded_data_engine import generate_uploaded_data_sql
+from app.uploaded_data_validator import validate_uploaded_sql
+from app.uploaded_data_executor import execute_uploaded_sql
+from app.uploaded_data_utils import (
+    load_uploaded_file,
+    get_dataset_summary,
+)
 
 # ==================================================
 # 1. PAGE CONFIGURATION
@@ -428,12 +434,13 @@ st.divider()
 # 10. ANALYTICS TABS
 # ==================================================
 
-tab1, tab2, tab3, tab4 = st.tabs(
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
         "Revenue Analysis",
         "Product Analysis",
         "Customer Analysis",
-        "Operations Analysis"
+        "Operations Analysis",
+        "Upload Your Data"
     ]
 )
 
@@ -578,6 +585,246 @@ with tab4:
             "Sales Channels"
         )
 
+
+# ==================================================
+# TAB 5: UPLOAD YOUR DATA
+# ==================================================
+
+with tab5:
+
+    st.subheader("Analyze Your Own Dataset")
+
+    st.write(
+        "Upload a CSV or Excel file and ask AI questions "
+        "about your data."
+    )
+
+    uploaded_file = st.file_uploader(
+        "Choose your dataset",
+        type=["csv", "xlsx", "xls"],
+        help="Maximum file size: 50 MB",
+        key="custom_dataset_uploader"
+    )
+
+    if uploaded_file is not None:
+
+        if st.button(
+            "Load Dataset",
+            type="primary",
+            key="load_custom_dataset"
+        ):
+
+            try:
+                with st.spinner("Loading your dataset..."):
+
+                    dataframe = load_uploaded_file(uploaded_file)
+
+                    st.session_state["uploaded_dataframe"] = dataframe
+                    st.session_state["uploaded_filename"] = uploaded_file.name
+
+                st.success("Dataset loaded successfully.")
+
+            except Exception as error:
+                st.error(str(error))
+
+    # Display previously loaded dataset.
+    if "uploaded_dataframe" in st.session_state:
+
+        dataframe = st.session_state["uploaded_dataframe"]
+
+        filename = st.session_state.get(
+            "uploaded_filename",
+            "Uploaded dataset"
+        )
+
+        st.divider()
+
+        st.subheader("Dataset Overview")
+
+        st.caption(f"File: {filename}")
+
+        summary = get_dataset_summary(dataframe)
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric("Total Rows", f"{summary['rows']:,}")
+        col2.metric("Total Columns", summary["columns"])
+        col3.metric("Missing Values", summary["missing_values"])
+        col4.metric("Duplicate Rows", summary["duplicate_rows"])
+
+        st.caption(
+            f"Approximate memory usage: "
+            f"{summary['memory_usage_mb']} MB"
+        )
+
+        # Dataset preview.
+        st.subheader("Data Preview")
+
+        st.dataframe(
+            dataframe.head(100),
+            width="stretch",
+            hide_index=True
+        )
+
+        # Column details.
+        with st.expander("View Column Information"):
+
+            st.dataframe(
+                summary["column_details"],
+                width="stretch",
+                hide_index=True
+            )
+
+        st.divider()
+
+        # Automatic chart generation.
+        st.subheader("Automatic Data Visualization")
+
+        numeric_columns = dataframe.select_dtypes(
+            include="number"
+        ).columns.tolist()
+
+        categorical_columns = [
+            column
+            for column in dataframe.columns
+            if (
+                column not in numeric_columns
+                and dataframe[column].nunique() <= 50
+            )
+        ]
+
+        if numeric_columns and categorical_columns:
+
+            chart_col1, chart_col2 = st.columns(2)
+
+            with chart_col1:
+
+                x_column = st.selectbox(
+                    "Select category",
+                    categorical_columns,
+                    key="upload_chart_x"
+                )
+
+            with chart_col2:
+
+                y_column = st.selectbox(
+                    "Select numeric value",
+                    numeric_columns,
+                    key="upload_chart_y"
+                )
+
+            chart_data = (
+                dataframe
+                .groupby(x_column, dropna=False)[y_column]
+                .sum()
+                .reset_index()
+                .sort_values(y_column, ascending=False)
+                .head(20)
+            )
+
+            figure = px.bar(
+                chart_data,
+                x=x_column,
+                y=y_column,
+                title=f"{y_column} by {x_column}",
+                text_auto=".2s"
+            )
+
+            st.plotly_chart(
+                figure,
+                width="stretch"
+            )
+
+        elif numeric_columns:
+
+            st.info(
+                "Numeric columns detected. "
+                "A category column is needed for a grouped bar chart."
+            )
+
+        else:
+
+            st.info(
+                "No numeric columns detected for automatic visualization."
+            )
+
+        st.divider()
+
+        # AI-powered questions.
+        st.subheader("Ask AI About Your Data")
+
+        uploaded_question = st.text_area(
+            "Enter your question",
+            placeholder=(
+                "Example: Show the top 10 products by total sales."
+            ),
+            max_chars=1000,
+            height=100,
+            key="uploaded_data_question"
+        )
+
+        if st.button(
+            "Analyze with AI",
+            type="primary",
+            key="analyze_uploaded_data"
+        ):
+
+            if not uploaded_question.strip():
+
+                st.warning("Please enter a question.")
+
+            else:
+
+                try:
+
+                    with st.spinner(
+                        "AI is analyzing your uploaded dataset..."
+                    ):
+
+                        generated_sql = generate_uploaded_data_sql(
+                            uploaded_question,
+                            dataframe
+                        )
+
+                        validated_sql = validate_uploaded_sql(
+                            generated_sql,
+                            dataframe.columns
+                        )
+
+                        result = execute_uploaded_sql(
+                            validated_sql,
+                            dataframe
+                        )
+
+                    st.success("Analysis completed successfully.")
+
+                    st.subheader("AI Analysis Results")
+
+                    st.dataframe(
+                        result,
+                        width="stretch",
+                        hide_index=True
+                    )
+
+                    with st.expander("View Generated SQL"):
+
+                        st.code(
+                            validated_sql,
+                            language="sql"
+                        )
+
+                except Exception as error:
+
+                    st.error(
+                        f"Unable to analyze dataset: {error}"
+                    )
+
+    else:
+
+        st.info(
+            "Upload a CSV or Excel file and click "
+            "'Load Dataset' to begin."
+        )
 
 # ==================================================
 # 11. FOOTER
